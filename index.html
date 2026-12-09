@@ -264,7 +264,7 @@ function render(){
     const date=addD(ws,d-1),isT=key(date)===today,work=isWork(d,date),freeM=work?(wm==="matin"?"aprem":"matin"):"matin";
     html+=`<div class="day${isT?" today":""}"><div class="dn"><b>${DAYS[d-1]}</b><small>${date.getDate()} ${MAB[date.getMonth()]}</small>${isT?" <em>aujourd'hui</em>":""}${work?"":`<button class="wadd" data-dw="${key(date)}">+ travail ce jour</button>`}<button class="dadd" data-add="${d}">+ Ajouter</button></div>`;
     for(const m of ["matin","aprem","soir"]){
-      const here=list.filter(t=>(t.days||[]).includes(d)&&(t.m==="auto"?freeM:t.m)===m&&passes(t));
+      const here=list.filter(t=>(t.days||[]).includes(d)&&(!t.start||key(date)>=t.start)&&(t.m==="auto"?freeM:t.m)===m&&passes(t));
       const isW=work&&m===wm;
       html+=`<div class="cell${!here.length&&!isW?" empty":""}" data-m="${MOM[m]}">${isW?`<div class="work">Travail ${shiftTxt(sh)}<button class="wx" data-dw="${key(date)}" aria-label="Pas de travail ce jour" title="Pas de travail ce jour (congé…)">×</button></div>`:""}${here.map(t=>chip(t,d,isW&&t.m!=="auto")).join("")}<button class="add" data-add="${d}" data-m="${m}" aria-label="Ajouter le ${DAYS[d-1].toLowerCase()} ${MOM[m].toLowerCase()}">+</button></div>`;
     }
@@ -383,7 +383,7 @@ function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
 $("impx").onclick=()=>{clearInterval(impT);$("imp").hidden=true;IMP=null};
 $("impok").onclick=()=>{if(!IMP)return;let k=0;const cw=key(monday(new Date()));
   for(const x of IMP){if(x.del){for(const o of [...tasks.values()])if(o.t===x.del){tasks.delete(o.id);delTask(o.id)}continue}
-    const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,only:x.only==="a"||x.only==="b"?x.only:"",done:[],skip:[],days:[]};
+    const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",start:typeof x.start==="string"?x.start:"",rec:!!x.rec,only:x.only==="a"||x.only==="b"?x.only:"",done:[],skip:[],days:[]};
     if(!t.t)continue;
     if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
     else if(x.rec){t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
