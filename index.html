@@ -32,6 +32,13 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--libre);outline-offset:2px}
 .top{background:var(--plum);color:var(--plumink);padding:max(22px,calc(env(safe-area-inset-top) + 10px)) max(4vw,16px,env(safe-area-inset-right)) 22px max(4vw,16px,env(safe-area-inset-left))}
 .main{padding-bottom:max(48px,env(safe-area-inset-bottom))}
+.sbanner{max-width:1240px;margin:12px auto 0;padding:10px 12px 10px 16px;border-radius:14px;background:var(--panel);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-weight:600;width:calc(100% - 2*max(4vw,16px))}
+.sbanner[hidden]{display:none}
+.acct{display:grid;gap:8px;margin-top:12px;font-size:14px}
+.acct input{padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.acct .row{display:flex;flex-wrap:wrap;gap:8px}
+.acct .lnk{border:0;background:none;color:var(--soft);text-decoration:underline;padding:4px 0;font-size:13px;justify-self:start}
+.acct .err{color:var(--alba);margin:0}
 .bk{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .bk label{display:inline-flex;align-items:center}
 .tin{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 40px;align-items:end}
@@ -138,6 +145,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
   </div>
   <div class="rhythm" id="rhythm"></div>
 </div></header>
+<div class="sbanner" id="sbanner" hidden><span>Connecte-toi pour retrouver le même planning sur ton ordi et ton téléphone.</span><button class="pri" id="sopen">Me connecter</button></div>
 <div class="tools">
   <div class="seg" id="fwho" aria-label="Qui"></div>
   <div class="seg" id="fcat" aria-label="Catégorie"></div>
@@ -162,7 +170,8 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
     <div class="box">
       <details id="setd"><summary>Mes horaires et réglages</summary>
       <div class="set" id="set"></div></details>
-      <p class="note" id="saved" style="margin-top:8px">Enregistré sur ce téléphone.</p>
+      <div id="acct"></div>
+      <p class="note" id="saved" style="margin-top:8px">Enregistré sur cet appareil.</p>
       <div class="bk"><button class="ghost" id="bkup">Sauvegarder mes données</button><label class="ghost" style="cursor:pointer">Restaurer<input type="file" id="rest" accept="application/json,.json" hidden></label></div>
     </div>
   </aside>
@@ -222,9 +231,9 @@ const isDone=(t,d)=>(t.done||[]).includes(doneKey(t,d));
 /* ---------- saving ---------- */
 const chains={};
 function store(){try{localStorage.setItem("planning-v1",JSON.stringify({tasks:[...tasks.values()],conf}))}catch(e){}}
-function saveTask(t){if(mode==="db"){chains[t.id]=(chains[t.id]||Promise.resolve()).then(()=>db.collection("tasks").doc(t.id).set(JSON.parse(JSON.stringify(t)))).catch(oops)}else{localEdited=true;store()}}
-function delTask(id){if(mode==="db"){db.collection("tasks").doc(id).delete().catch(oops)}else{localEdited=true;store()}}
-function saveConf(){if(mode==="db"){db.doc("config/main").set(JSON.parse(JSON.stringify(conf))).catch(oops)}else{localEdited=true;store()}}
+function saveTask(t){store();window.__sync&&window.__sync.saveTask(JSON.parse(JSON.stringify(t)))}
+function delTask(id){store();window.__sync&&window.__sync.delTask(id)}
+function saveConf(){store();window.__sync&&window.__sync.saveConf(JSON.parse(JSON.stringify(conf)))}
 function oops(){$("saved").textContent="Oups, la dernière modification n'a pas pu être enregistrée. Réessaie dans un instant."}
 
 /* ---------- rendering ---------- */
@@ -322,7 +331,7 @@ function openForm(t,day,m){
   $("fh").textContent=t?"Modifier la tâche":"Nouvelle tâche";$("ft").value=F.t;
   drawForm();$("ov").hidden=false;$("ft").focus();
 }
-function closeForm(){$("ov").hidden=true;F=null}
+function closeForm(){$("ov").hidden=true;F=null;render()}
 $("f").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!F)return;const ds=b.dataset;
   if(ds.vc){F.cat=ds.vc}else if(ds.vs!==undefined){F.sub=F.sub===ds.vs?"":ds.vs}else if(ds.vw){F.who=ds.vw}else if(ds.vd){const d=+ds.vd,i=F.days.indexOf(d);i<0?F.days.push(d):F.days.splice(i,1);F.days.sort()}else if(ds.vm){F.m=ds.vm}else if(ds.vr){F.rec=ds.vr==="1"}else return;
   F.t=$("ft").value;drawForm()});
@@ -345,12 +354,16 @@ function useLocal(why){
   mode="local";$("saved").textContent="Enregistré sur cet appareil seulement"+(why?" (connexion indisponible)":"")+".";render();
 }
 useLocal(false);
-$("saved").textContent="Enregistré sur ce téléphone, même sans internet.";
+window.__plan={all:()=>JSON.parse(JSON.stringify({tasks:[...tasks.values()],conf})),apply(ts,c){if(ts)tasks=new Map(ts.map(t=>[t.id,t]));if(c)conf={...structuredClone(DEFCONF),...c};store();if($("ov").hidden)render()},status(x){$("saved").textContent=x},banner(on){$("sbanner").hidden=!on}};
+$("sopen").onclick=()=>{$("setd").open=true;$("acct").scrollIntoView({behavior:"smooth",block:"center"});const e=document.getElementById("sem");e&&e.focus()};
+$("saved").textContent="Enregistré sur cet appareil, même sans internet.";
 $("bkup").onclick=()=>{try{const blob=new Blob([JSON.stringify({tasks:[...tasks.values()],conf},null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="planning-sauvegarde-"+key(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch(e){toast("La sauvegarde n'a pas marché")}};
 $("rest").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tasks))throw 0;const prevT=tasks,prevC=conf;tasks=new Map(d.tasks.map(t=>[t.id,t]));conf={...structuredClone(DEFCONF),...(d.conf||{})};store();render();toast("Sauvegarde restaurée",()=>{tasks=prevT;conf=prevC;store();render()})}catch(err){toast("Ce fichier n'est pas une sauvegarde du planning")}e.target.value=""});
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 render();
 }
 </script>
+<script src="config.js"></script>
+<script type="module" src="sync.js"></script>
 </body>
 </html>
