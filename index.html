@@ -21,7 +21,7 @@
    COLOUR deep plum header band, white page, four soft category colours
    TYPE Nunito 800 + Nunito
    LAYOUT laptop: days list left, "à caser" + balance right; phone: header, à caser, days stacked */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17121c);--ink:light-dark(#241a2c,#f0eaf4);--soft:light-dark(#6c6175,#b8adc0);--line:light-dark(#ece6f0,#2e2537);--panel:light-dark(#f8f4fa,#201927);--plum:light-dark(#3b2a4a,#2a1d36);--plumink:#f6effa;--acc:light-dark(#3b2a4a,#d9c4ea);--alba:light-dark(#d4506a,#f0889b);--maison:light-dark(#2d6bd0,#7fa9f0);--perso:light-dark(#b37406,#e9b54d);--libre:light-dark(#7a4dc8,#b796ef)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17121c);--ink:light-dark(#241a2c,#f0eaf4);--soft:light-dark(#6c6175,#b8adc0);--line:light-dark(#ece6f0,#2e2537);--panel:light-dark(#f8f4fa,#201927);--plum:light-dark(#3b2a4a,#2a1d36);--plumink:#f6effa;--acc:light-dark(#3b2a4a,#d9c4ea);--alba:light-dark(#d4506a,#f0889b);--maison:light-dark(#2d6bd0,#7fa9f0);--perso:light-dark(#b37406,#e9b54d);--libre:light-dark(#7a4dc8,#b796ef);--noel:light-dark(#1d7a4a,#6fcf97)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -39,6 +39,9 @@ button{cursor:pointer}
 .acct .row{display:flex;flex-wrap:wrap;gap:8px}
 .acct .lnk{border:0;background:none;color:var(--soft);text-decoration:underline;padding:4px 0;font-size:13px;justify-self:start}
 .acct .err{color:var(--alba);margin:0}
+.impl{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px}
+.impl small{color:var(--soft)}
+.pri:disabled{opacity:.5}
 .bk{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .bk label{display:inline-flex;align-items:center}
 .tin{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 40px;align-items:end}
@@ -187,12 +190,19 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
   <fieldset><legend>Répétition</legend><div class="seg" id="fr"></div></fieldset>
   <div class="acts"><button type="button" class="ghost danger" id="fdel">Supprimer</button><button type="button" class="ghost" id="fskip">Pas cette semaine</button><span class="sp"></span><button type="button" class="ghost" id="fx">Annuler</button><button class="pri">Enregistrer</button></div>
 </form></div>
+<div class="ov" id="imp" hidden><div class="sheet">
+  <h2>Ajouter ces tâches ?</h2>
+  <ul id="impl" class="impl"></ul>
+  <p id="impn" class="hint"></p>
+  <div class="acts"><span class="sp"></span><button type="button" class="ghost" id="impx">Annuler</button><button type="button" class="pri" id="impok" disabled>Patiente…</button></div>
+</div></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo">Annuler</button></div>
 <script>
 {
-const CATS={alba:{n:"Alba",c:"var(--alba)"},maison:{n:"Maison",c:"var(--maison)"},perso:{n:"Démarches perso",c:"var(--perso)"},libre:{n:"Temps libre",c:"var(--libre)"}};
+const CATS={alba:{n:"Alba",c:"var(--alba)"},maison:{n:"Maison",c:"var(--maison)"},perso:{n:"Démarches perso",c:"var(--perso)"},libre:{n:"Temps libre",c:"var(--libre)"},noel:{n:"Noël",c:"var(--noel)"}};
 const SUBS={maison:["plantes","ménage","courses","repas","linge","autre"],alba:["balades","éducation","soins","véto"]};
 const MOM={matin:"Matin",aprem:"Après-midi",soir:"Soir"};
+const MAB=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
 const MONTHS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 const DEFCONF={shifts:{a:{s:12,e:19},b:{s:5,e:12}},ref:"2026-12-07",refShift:"a",workDays:[1,2,3,4,5],over:{},dayWork:{},partner:"Louis"};
@@ -252,7 +262,7 @@ function render(){
   let html="";
   for(let d=1;d<=7;d++){
     const date=addD(ws,d-1),isT=key(date)===today,work=isWork(d,date),freeM=work?(wm==="matin"?"aprem":"matin"):"matin";
-    html+=`<div class="day${isT?" today":""}"><div class="dn"><b>${DAYS[d-1]}</b><small>${date.getDate()} ${MONTHS[date.getMonth()].slice(0,4)}${MONTHS[date.getMonth()].length>4?".":""}</small>${isT?" <em>aujourd'hui</em>":""}${work?"":`<button class="wadd" data-dw="${key(date)}">+ travail ce jour</button>`}<button class="dadd" data-add="${d}">+ Ajouter</button></div>`;
+    html+=`<div class="day${isT?" today":""}"><div class="dn"><b>${DAYS[d-1]}</b><small>${date.getDate()} ${MAB[date.getMonth()]}</small>${isT?" <em>aujourd'hui</em>":""}${work?"":`<button class="wadd" data-dw="${key(date)}">+ travail ce jour</button>`}<button class="dadd" data-add="${d}">+ Ajouter</button></div>`;
     for(const m of ["matin","aprem","soir"]){
       const here=list.filter(t=>(t.days||[]).includes(d)&&(t.m==="auto"?freeM:t.m)===m&&passes(t));
       const isW=work&&m===wm;
@@ -287,7 +297,7 @@ function renderSet(){
 
 /* ---------- interactions ---------- */
 let toastT=null,undoFn=null;
-function toast(msg,undo){$("tmsg").textContent=msg;undoFn=undo;$("toast").hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$("toast").hidden=true;undoFn=null},6000)}
+function toast(msg,undo){$("tmsg").textContent=msg;undoFn=undo;$("tundo").hidden=!undo;$("toast").hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$("toast").hidden=true;undoFn=null},6000)}
 $("tundo").onclick=()=>{if(undoFn)undoFn();$("toast").hidden=true;undoFn=null};
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -355,6 +365,33 @@ function useLocal(why){
 }
 useLocal(false);
 window.__plan={all:()=>JSON.parse(JSON.stringify({tasks:[...tasks.values()],conf})),apply(ts,c){if(ts)tasks=new Map(ts.map(t=>[t.id,t]));if(c)conf={...structuredClone(DEFCONF),...c};store();if($("ov").hidden)render()},status(x){$("saved").textContent=x},banner(on){$("sbanner").hidden=!on}};
+let IMP=null,impT=null;
+const fmtD=k=>{const d=parse(k);return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][d.getDay()]+" "+d.getDate()+" "+MAB[d.getMonth()]};
+function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
+  try{const b=atob(h.slice(5).replace(/-/g,"+").replace(/_/g,"/"));IMP=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}catch(e){IMP=null}
+  try{history.replaceState(null,"",location.pathname)}catch(e){}
+  if(!Array.isArray(IMP)||!IMP.length)return;
+  $("impl").innerHTML=IMP.map(x=>`<li>${esc(x.t)} <small>· ${esc(x.date?fmtD(x.date)+(x.m?" "+MOM[x.m].toLowerCase():""):x.rec?"chaque semaine":x.wk?"à caser semaine du "+fmtD(x.wk):"à caser")}</small></li>`).join("");
+  $("imp").hidden=false;let n=0;clearInterval(impT);
+  const ready=()=>{$("impok").disabled=false;$("impok").textContent="Ajouter les "+IMP.length+" tâches"};
+  impT=setInterval(()=>{n++;
+    if(window.__sync){clearInterval(impT);$("impn").textContent="";ready()}
+    else if(!$("sbanner").hidden){$("impn").textContent="Connecte-toi d'abord (dans « Mes horaires »), puis rouvre le lien.";$("impok").disabled=true}
+    else if(n>30){clearInterval(impT);$("impn").textContent="Pas de synchro pour l'instant : les tâches seront ajoutées sur cet appareil seulement.";ready()}
+  },500);
+}
+$("impx").onclick=()=>{clearInterval(impT);$("imp").hidden=true;IMP=null};
+$("impok").onclick=()=>{if(!IMP)return;let k=0;const cw=key(monday(new Date()));
+  for(const x of IMP){const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,done:[],skip:[],days:[]};
+    if(!t.t)continue;
+    if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
+    else if(x.rec){t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
+    else{t.wk=x.wk||cw;t.m=""}
+    const dup=[...tasks.values()].some(o=>o.t===t.t&&o.wk===t.wk&&String(o.days)===String(t.days));
+    if(dup)continue;tasks.set(t.id,t);saveTask(t);k++}
+  clearInterval(impT);$("imp").hidden=true;IMP=null;render();toast(k+" tâches ajoutées",null)};
+window.addEventListener("hashchange",checkImport);
+setTimeout(checkImport,50);
 $("sopen").onclick=()=>{$("setd").open=true;$("acct").scrollIntoView({behavior:"smooth",block:"center"});const e=document.getElementById("sem");e&&e.focus()};
 $("saved").textContent="Enregistré sur cet appareil, même sans internet.";
 $("bkup").onclick=()=>{try{const blob=new Blob([JSON.stringify({tasks:[...tasks.values()],conf},null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="planning-sauvegarde-"+key(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch(e){toast("La sauvegarde n'a pas marché")}};
