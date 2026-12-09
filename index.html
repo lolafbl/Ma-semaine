@@ -371,9 +371,9 @@ function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
   try{const b=atob(h.slice(5).replace(/-/g,"+").replace(/_/g,"/"));IMP=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}catch(e){IMP=null}
   try{history.replaceState(null,"",location.pathname)}catch(e){}
   if(!Array.isArray(IMP)||!IMP.length)return;
-  $("impl").innerHTML=IMP.map(x=>`<li>${esc(x.t)} <small>· ${esc(x.date?fmtD(x.date)+(x.m?" "+MOM[x.m].toLowerCase():""):x.rec?"chaque semaine":x.wk?"à caser semaine du "+fmtD(x.wk):"à caser")}</small></li>`).join("");
+  $("impl").innerHTML=IMP.map(x=>x.del?`<li><s>${esc(x.del)}</s> <small>· retirée si elle existe</small></li>`:`<li>${esc(x.t)} <small>· ${esc(x.date?fmtD(x.date)+(x.m?" "+MOM[x.m].toLowerCase():""):x.rec?"chaque semaine":x.wk?"à caser semaine du "+fmtD(x.wk):"à caser")}</small></li>`).join("");
   $("imp").hidden=false;let n=0;clearInterval(impT);
-  const ready=()=>{$("impok").disabled=false;$("impok").textContent="Ajouter les "+IMP.length+" tâches"};
+  const ready=()=>{$("impok").disabled=false;$("impok").textContent="Ajouter les "+IMP.filter(x=>!x.del).length+" tâches"};
   impT=setInterval(()=>{n++;
     if(window.__sync){clearInterval(impT);$("impn").textContent="";ready()}
     else if(!$("sbanner").hidden){$("impn").textContent="Connecte-toi d'abord (dans « Mes horaires »), puis rouvre le lien.";$("impok").disabled=true}
@@ -382,7 +382,8 @@ function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
 }
 $("impx").onclick=()=>{clearInterval(impT);$("imp").hidden=true;IMP=null};
 $("impok").onclick=()=>{if(!IMP)return;let k=0;const cw=key(monday(new Date()));
-  for(const x of IMP){const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,done:[],skip:[],days:[]};
+  for(const x of IMP){if(x.del){for(const o of [...tasks.values()])if(o.t===x.del&&/^t/.test(o.id)){tasks.delete(o.id);delTask(o.id)}continue}
+    const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,done:[],skip:[],days:[]};
     if(!t.t)continue;
     if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
     else if(x.rec){t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
