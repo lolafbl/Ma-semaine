@@ -233,7 +233,7 @@ const MOMF={auto:"Quand je ne travaille pas",...{matin:"Matin",aprem:"Après-mid
 const shiftOf=w=>{if(conf.over&&conf.over[w])return conf.over[w];const diff=Math.round((parse(w)-parse(conf.ref))/864e5/7);return Math.abs(diff)%2===0?conf.refShift:(conf.refShift==="a"?"b":"a")};
 const momOf=sh=>{const s=Number(conf.shifts[sh].s);return s<11?"matin":s<17?"aprem":"soir"};
 const shiftTxt=sh=>hh(conf.shifts[sh].s)+" – "+hh(conf.shifts[sh].e);
-const visible=t=>(t.rec?(!t.from||t.from<=wk)&&!(t.skip||[]).includes(wk):t.wk===wk);
+const visible=t=>(t.rec?(!t.from||t.from<=wk)&&!(t.skip||[]).includes(wk)&&(!t.only||shiftOf(wk)===t.only):t.wk===wk);
 const passes=t=>(fWho==="all"||t.who===fWho)&&(fCat==="all"||t.cat===fCat);
 const doneKey=(t,d)=>d?key(addD(parse(wk),d-1)):wk+"*";
 const isDone=(t,d)=>(t.done||[]).includes(doneKey(t,d));
@@ -303,7 +303,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.ck){const t=tasks.get(b.dataset.ck);if(!t)return;const k=doneKey(t,+b.dataset.d);const dn=[...(t.done||[])];const i=dn.indexOf(k);i<0?dn.push(k):dn.splice(i,1);const n={...t,done:dn};tasks.set(t.id,n);saveTask(n);render();return}
   if(b.dataset.ed){openForm(tasks.get(b.dataset.ed));return}
-  if(b.dataset.add){openForm(null,+b.dataset.add,b.dataset.m||"soir");return}
+  if(b.dataset.add){openForm(null,+b.dataset.add,b.dataset.m||"auto");return}
   if(b.dataset.fw){fWho=b.dataset.fw;render();return}
   if(b.dataset.fc){fCat=b.dataset.fc;render();return}
   if(b.dataset.ref){conf={...conf,ref:wk,refShift:b.dataset.ref,over:{}};saveConf();renderAll();return}
@@ -332,21 +332,21 @@ function drawForm(){
   segs($("fd"),DAYS.map((n,i)=>[String(i+1),n.slice(0,3)]),F.days.map(String),true,"vd");
   $("fmw").hidden=!F.days.length;
   segs($("fm"),Object.entries(MOMF),F.m,false,"vm");
-  segs($("fr"),[["1","Chaque semaine"],["0","Seulement cette semaine"]],F.rec?"1":"0",false,"vr");
+  segs($("fr"),[["1","Chaque semaine"],["b","Semaines "+shiftTxt("b")],["a","Semaines "+shiftTxt("a")],["0","Seulement cette semaine"]],F.rec?(F.only||"1"):"0",false,"vr");
   $("fdel").hidden=!F.id;$("fskip").hidden=!(F.id&&F.rec);
 }
 function openForm(t,day,m){
-  F=t?{...t,days:[...(t.days||[])]}:{t:"",cat:fCat!=="all"?fCat:"maison",sub:"",who:fWho!=="all"?fWho:"moi",days:day?[day]:[],m:m||"soir",rec:!!day};
+  F=t?{...t,days:[...(t.days||[])]}:{t:"",cat:fCat!=="all"?fCat:"maison",sub:"",who:fWho!=="all"?fWho:"moi",days:day?[day]:[],m:m||"auto",rec:!!day,only:""};
   if(!F.m)F.m="auto";if(F.who!=="moi")F.who="nous";
   $("fh").textContent=t?"Modifier la tâche":"Nouvelle tâche";$("ft").value=F.t;
   drawForm();$("ov").hidden=false;$("ft").focus();
 }
 function closeForm(){$("ov").hidden=true;F=null;render()}
 $("f").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!F)return;const ds=b.dataset;
-  if(ds.vc){F.cat=ds.vc}else if(ds.vs!==undefined){F.sub=F.sub===ds.vs?"":ds.vs}else if(ds.vw){F.who=ds.vw}else if(ds.vd){const d=+ds.vd,i=F.days.indexOf(d);i<0?F.days.push(d):F.days.splice(i,1);F.days.sort()}else if(ds.vm){F.m=ds.vm}else if(ds.vr){F.rec=ds.vr==="1"}else return;
+  if(ds.vc){F.cat=ds.vc}else if(ds.vs!==undefined){F.sub=F.sub===ds.vs?"":ds.vs}else if(ds.vw){F.who=ds.vw}else if(ds.vd){const d=+ds.vd,i=F.days.indexOf(d);i<0?F.days.push(d):F.days.splice(i,1);F.days.sort()}else if(ds.vm){F.m=ds.vm}else if(ds.vr){F.rec=ds.vr!=="0";F.only=ds.vr==="a"||ds.vr==="b"?ds.vr:""}else return;
   F.t=$("ft").value;drawForm()});
 $("f").addEventListener("submit",e=>{e.preventDefault();const title=$("ft").value.trim();if(!title)return;
-  const t={id:F.id||"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:title,cat:F.cat,sub:SUBS[F.cat]&&SUBS[F.cat].includes(F.sub)?F.sub:"",who:F.who,days:F.days,m:F.days.length?F.m:"",rec:F.rec,done:F.done||[],skip:F.skip||[]};
+  const t={id:F.id||"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:title,cat:F.cat,sub:SUBS[F.cat]&&SUBS[F.cat].includes(F.sub)?F.sub:"",who:F.who,days:F.days,m:F.days.length?F.m:"",rec:F.rec,only:F.rec?F.only||"":"",done:F.done||[],skip:F.skip||[]};
   const old=F.id?tasks.get(F.id):null;
   if(t.rec){if(old&&old.rec){if(old.from)t.from=old.from}else t.from=wk}else{t.wk=old&&!old.rec&&old.wk?old.wk:wk}
   tasks.set(t.id,t);saveTask(t);closeForm();render()});
@@ -382,8 +382,8 @@ function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
 }
 $("impx").onclick=()=>{clearInterval(impT);$("imp").hidden=true;IMP=null};
 $("impok").onclick=()=>{if(!IMP)return;let k=0;const cw=key(monday(new Date()));
-  for(const x of IMP){if(x.del){for(const o of [...tasks.values()])if(o.t===x.del&&/^t/.test(o.id)){tasks.delete(o.id);delTask(o.id)}continue}
-    const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,done:[],skip:[],days:[]};
+  for(const x of IMP){if(x.del){for(const o of [...tasks.values()])if(o.t===x.del){tasks.delete(o.id);delTask(o.id)}continue}
+    const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",rec:!!x.rec,only:x.only==="a"||x.only==="b"?x.only:"",done:[],skip:[],days:[]};
     if(!t.t)continue;
     if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
     else if(x.rec){t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
