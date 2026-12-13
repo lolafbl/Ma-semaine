@@ -88,6 +88,7 @@ h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .ck[aria-pressed=true]::after{opacity:1}
 .tt{flex:1;border:0;background:none;text-align:left;padding:2px 0;font-weight:600}
 .tt small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.tt small.warn{color:var(--alba);font-weight:700}
 .done .tt{text-decoration:line-through;opacity:.55}
 .who{flex:none;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;margin-top:3px;white-space:nowrap;border:1.5px solid var(--ink)}
 .who.moi{background:var(--ink);color:var(--bg)}
@@ -186,6 +187,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
   <fieldset id="fsw"><legend>Sous-catégorie</legend><div class="seg" id="fs"></div></fieldset>
   <fieldset><legend>Qui s'en occupe ?</legend><div class="seg" id="fw"></div></fieldset>
   <fieldset><legend>Quels jours ?</legend><div class="seg" id="fd"></div><p class="hint">Aucun jour choisi : la tâche va dans « À caser cette semaine ».</p></fieldset>
+  <fieldset id="frw"><legend>Entre deux dates (facultatif)</legend><div class="hrs"><input type="date" id="frs" aria-label="Du"> au <input type="date" id="fre" aria-label="Au"></div><p class="hint">Pour un bon d'achat ou une chose à faire avant une date : elle reste dans « À caser » pendant toute la période.</p></fieldset>
   <fieldset id="fmw"><legend>Quel moment ?</legend><div class="seg" id="fm"></div></fieldset>
   <fieldset><legend>Répétition</legend><div class="seg" id="fr"></div></fieldset>
   <div class="acts"><button type="button" class="ghost danger" id="fdel">Supprimer</button><button type="button" class="ghost" id="fskip">Pas cette semaine</button><span class="sp"></span><button type="button" class="ghost" id="fx">Annuler</button><button class="pri">Enregistrer</button></div>
@@ -233,9 +235,11 @@ const MOMF={auto:"Quand je ne travaille pas",...{matin:"Matin",aprem:"Après-mid
 const shiftOf=w=>{if(conf.over&&conf.over[w])return conf.over[w];const diff=Math.round((parse(w)-parse(conf.ref))/864e5/7);return Math.abs(diff)%2===0?conf.refShift:(conf.refShift==="a"?"b":"a")};
 const momOf=sh=>{const s=Number(conf.shifts[sh].s);return s<11?"matin":s<17?"aprem":"soir"};
 const shiftTxt=sh=>hh(conf.shifts[sh].s)+" – "+hh(conf.shifts[sh].e);
-const visible=t=>(t.rec?(!t.from||t.from<=wk)&&!(t.skip||[]).includes(wk)&&(!t.only||shiftOf(wk)===t.only):t.wk===wk);
+const wdiff=(a,b)=>Math.round((parse(b)-parse(a))/864e5/7);
+const inRange=t=>t.range&&t.range.s<=key(addD(parse(wk),6))&&t.range.e>=wk;
+const visible=t=>(t.range?inRange(t):t.rec?(!t.from||t.from<=wk)&&!(t.skip||[]).includes(wk)&&(!t.only||shiftOf(wk)===t.only)&&(!t.alt||wdiff(t.from||wk,wk)%2===0):t.wk===wk);
 const passes=t=>(fWho==="all"||t.who===fWho)&&(fCat==="all"||t.cat===fCat);
-const doneKey=(t,d)=>d?key(addD(parse(wk),d-1)):wk+"*";
+const doneKey=(t,d)=>t.range?"r":d?key(addD(parse(wk),d-1)):wk+"*";
 const isDone=(t,d)=>(t.done||[]).includes(doneKey(t,d));
 
 /* ---------- saving ---------- */
@@ -249,8 +253,10 @@ function oops(){$("saved").textContent="Oups, la dernière modification n'a pas 
 /* ---------- rendering ---------- */
 function chip(t,d,clash){
   const c=CATS[t.cat]||CATS.maison,dn=isDone(t,d);
-  const sub=t.sub&&SUBS[t.cat]?t.sub:(SUBS[t.cat]?"":c.n);
-  return `<div class="chip${dn?" done":""}${clash?" clash":""}" style="--c:${c.c}" ${clash?'title="Pendant ton travail : à déplacer ?"':""}><button class="ck" aria-pressed="${dn}" aria-label="Fait" data-ck="${esc(t.id)}" data-d="${d||0}"></button><button class="tt" data-ed="${esc(t.id)}">${esc(t.t)}${sub?`<small>${esc(sub)}</small>`:""}</button><span class="who ${esc(t.who)}">${esc(whoShort(t.who))}</span></div>`;
+  let sub=t.sub&&SUBS[t.cat]?t.sub:(SUBS[t.cat]?"":c.n);
+  let warn=false;
+  if(t.range){const e=parse(t.range.e),left=Math.round((e-parse(key(new Date())))/864e5);sub=(t.range.s>key(new Date())?"à partir du "+parse(t.range.s).getDate()+" "+MAB[parse(t.range.s).getMonth()]+", ":"")+"jusqu'au "+e.getDate()+" "+MAB[e.getMonth()]+(left>=0&&left<=3&&!dn?" · bientôt fini !":"");warn=left>=0&&left<=3&&!dn}
+  return `<div class="chip${dn?" done":""}${clash?" clash":""}" style="--c:${c.c}" ${clash?'title="Pendant ton travail : à déplacer ?"':""}><button class="ck" aria-pressed="${dn}" aria-label="Fait" data-ck="${esc(t.id)}" data-d="${d||0}"></button><button class="tt" data-ed="${esc(t.id)}">${esc(t.t)}${sub?`<small${warn?' class="warn"':""}>${esc(sub)}</small>`:""}</button><span class="who ${esc(t.who)}">${esc(whoShort(t.who))}</span></div>`;
 }
 function render(){
   const ws=parse(wk),we=addD(ws,6),sh=shiftOf(wk),wm=momOf(sh),today=key(new Date());
@@ -272,7 +278,7 @@ function render(){
   }
   if(mode==="loading")html=`<p class="empty-msg">Chargement de ton planning…</p>`;
   $("days").innerHTML=html;
-  const tray=list.filter(t=>!(t.days||[]).length&&passes(t));
+  const tray=list.filter(t=>!(t.days||[]).length&&passes(t)).sort((a,b)=>(a.range?a.range.e:"9")<(b.range?b.range.e:"9")?-1:1);
   $("tray").innerHTML=tray.length?tray.map(t=>chip(t,0,false)).join(""):`<p class="empty-msg">Rien en attente. Ajoute ici ce qui doit être fait sans jour précis.</p>`;
   /* balance */
   const cnt={};let tot=0,dn=0;
@@ -332,25 +338,28 @@ function drawForm(){
   segs($("fd"),DAYS.map((n,i)=>[String(i+1),n.slice(0,3)]),F.days.map(String),true,"vd");
   $("fmw").hidden=!F.days.length;
   segs($("fm"),Object.entries(MOMF),F.m,false,"vm");
-  segs($("fr"),[["1","Chaque semaine"],["b","Semaines "+shiftTxt("b")],["a","Semaines "+shiftTxt("a")],["0","Seulement cette semaine"]],F.rec?(F.only||"1"):"0",false,"vr");
+  segs($("fr"),[["1","Chaque semaine"],["2","Toutes les 2 semaines"],["b","Semaines "+shiftTxt("b")],["a","Semaines "+shiftTxt("a")],["0","Seulement cette semaine"]],F.rec?(F.alt?"2":(F.only||"1")):"0",false,"vr");
+  $("frw").hidden=!!F.days.length;$("frs").value=F.rs||"";$("fre").value=F.re||"";$("fr").parentElement.hidden=!F.days.length&&!!(F.rs&&F.re);
   $("fdel").hidden=!F.id;$("fskip").hidden=!(F.id&&F.rec);
 }
 function openForm(t,day,m){
   F=t?{...t,days:[...(t.days||[])]}:{t:"",cat:fCat!=="all"?fCat:"maison",sub:"",who:fWho!=="all"?fWho:"moi",days:day?[day]:[],m:m||"auto",rec:!!day,only:""};
-  if(!F.m)F.m="auto";if(F.who!=="moi")F.who="nous";
+  if(!F.m)F.m="auto";F.rs=F.range?F.range.s:"";F.re=F.range?F.range.e:"";if(F.who!=="moi")F.who="nous";
   $("fh").textContent=t?"Modifier la tâche":"Nouvelle tâche";$("ft").value=F.t;
   drawForm();$("ov").hidden=false;$("ft").focus();
 }
 function closeForm(){$("ov").hidden=true;F=null;render()}
 $("f").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!F)return;const ds=b.dataset;
-  if(ds.vc){F.cat=ds.vc}else if(ds.vs!==undefined){F.sub=F.sub===ds.vs?"":ds.vs}else if(ds.vw){F.who=ds.vw}else if(ds.vd){const d=+ds.vd,i=F.days.indexOf(d);i<0?F.days.push(d):F.days.splice(i,1);F.days.sort()}else if(ds.vm){F.m=ds.vm}else if(ds.vr){F.rec=ds.vr!=="0";F.only=ds.vr==="a"||ds.vr==="b"?ds.vr:""}else return;
+  if(ds.vc){F.cat=ds.vc}else if(ds.vs!==undefined){F.sub=F.sub===ds.vs?"":ds.vs}else if(ds.vw){F.who=ds.vw}else if(ds.vd){const d=+ds.vd,i=F.days.indexOf(d);i<0?F.days.push(d):F.days.splice(i,1);F.days.sort()}else if(ds.vm){F.m=ds.vm}else if(ds.vr){F.rec=ds.vr!=="0";F.only=ds.vr==="a"||ds.vr==="b"?ds.vr:"";F.alt=ds.vr==="2"}else return;
   F.t=$("ft").value;drawForm()});
 $("f").addEventListener("submit",e=>{e.preventDefault();const title=$("ft").value.trim();if(!title)return;
-  const t={id:F.id||"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:title,cat:F.cat,sub:SUBS[F.cat]&&SUBS[F.cat].includes(F.sub)?F.sub:"",who:F.who,days:F.days,m:F.days.length?F.m:"",rec:F.rec,only:F.rec?F.only||"":"",done:F.done||[],skip:F.skip||[]};
+  const t={id:F.id||"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:title,cat:F.cat,sub:SUBS[F.cat]&&SUBS[F.cat].includes(F.sub)?F.sub:"",who:F.who,days:F.days,m:F.days.length?F.m:"",rec:F.rec,only:F.rec?F.only||"":"",alt:F.rec&&!!F.alt,start:F.start||"",done:F.done||[],skip:F.skip||[]};
+  if(!t.days.length&&F.rs&&F.re){t.range={s:F.rs<=F.re?F.rs:F.re,e:F.rs<=F.re?F.re:F.rs};t.rec=false;t.alt=false;t.only=""}
   const old=F.id?tasks.get(F.id):null;
-  if(t.rec){if(old&&old.rec){if(old.from)t.from=old.from}else t.from=wk}else{t.wk=old&&!old.rec&&old.wk?old.wk:wk}
+  if(t.range){t.wk=key(monday(parse(t.range.s)))}else if(t.rec){if(old&&old.rec){if(old.from)t.from=old.from}else t.from=wk}else{t.wk=old&&!old.rec&&old.wk?old.wk:wk}
   tasks.set(t.id,t);saveTask(t);closeForm();render()});
 $("fx").onclick=closeForm;
+["frs","fre"].forEach(id=>$(id).addEventListener("change",()=>{if(!F)return;F.rs=$("frs").value;F.re=$("fre").value;F.t=$("ft").value;drawForm()}));
 $("ov").addEventListener("click",e=>{if(e.target===$("ov"))closeForm()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ov").hidden)closeForm()});
 $("fdel").onclick=()=>{const t=tasks.get(F.id);if(!t)return;tasks.delete(t.id);delTask(t.id);closeForm();render();toast("Tâche supprimée",()=>{tasks.set(t.id,t);saveTask(t);render()})};
@@ -371,7 +380,7 @@ function checkImport(){const h=location.hash;if(!h.startsWith("#add-"))return;
   try{const b=atob(h.slice(5).replace(/-/g,"+").replace(/_/g,"/"));IMP=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}catch(e){IMP=null}
   try{history.replaceState(null,"",location.pathname)}catch(e){}
   if(!Array.isArray(IMP)||!IMP.length)return;
-  $("impl").innerHTML=IMP.map(x=>x.del?`<li><s>${esc(x.del)}</s> <small>· retirée si elle existe</small></li>`:`<li>${esc(x.t)} <small>· ${esc(x.date?fmtD(x.date)+(x.m?" "+MOM[x.m].toLowerCase():""):x.rec?"chaque semaine":x.wk?"à caser semaine du "+fmtD(x.wk):"à caser")}</small></li>`).join("");
+  $("impl").innerHTML=IMP.map(x=>x.del?`<li><s>${esc(x.del)}</s> <small>· retirée si elle existe</small></li>`:`<li>${esc(x.t)} <small>· ${esc(x.date?fmtD(x.date)+(x.m?" "+MOM[x.m].toLowerCase():""):x.range?"du "+fmtD(x.range[0])+" au "+fmtD(x.range[1]):x.rec?(x.alt?"toutes les 2 semaines":"chaque semaine"):x.wk?"à caser semaine du "+fmtD(x.wk):"à caser")}</small></li>`).join("");
   $("imp").hidden=false;let n=0;clearInterval(impT);
   const ready=()=>{$("impok").disabled=false;$("impok").textContent="Ajouter les "+IMP.filter(x=>!x.del).length+" tâches"};
   impT=setInterval(()=>{n++;
@@ -385,8 +394,9 @@ $("impok").onclick=()=>{if(!IMP)return;let k=0;const cw=key(monday(new Date()));
   for(const x of IMP){if(x.del){for(const o of [...tasks.values()])if(o.t===x.del){tasks.delete(o.id);delTask(o.id)}continue}
     const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:String(x.t||"").slice(0,80),cat:CATS[x.cat]?x.cat:"perso",sub:x.sub||"",who:x.who==="nous"?"nous":"moi",m:x.m||"",start:typeof x.start==="string"?x.start:"",rec:!!x.rec,only:x.only==="a"||x.only==="b"?x.only:"",done:[],skip:[],days:[]};
     if(!t.t)continue;
-    if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
-    else if(x.rec){t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
+    if(x.range&&x.range.length===2){t.range={s:x.range[0],e:x.range[1]};t.wk=key(monday(parse(x.range[0])))}
+    else if(x.date){const d=parse(x.date);t.wk=key(monday(d));t.days=[(d.getDay()+6)%7+1];if(!t.m)t.m="auto"}
+    else if(x.rec){t.alt=!!x.alt;t.days=(x.days||[]).filter(n=>n>=1&&n<=7);t.from=cw;if(t.days.length&&!t.m)t.m="auto"}
     else{t.wk=x.wk||cw;t.m=""}
     const dup=[...tasks.values()].some(o=>o.t===t.t&&o.wk===t.wk&&String(o.days)===String(t.days));
     if(dup)continue;tasks.set(t.id,t);saveTask(t);k++}
