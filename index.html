@@ -255,7 +255,7 @@ function chip(t,d,clash){
   const c=CATS[t.cat]||CATS.maison,dn=isDone(t,d);
   let sub=t.sub&&SUBS[t.cat]?t.sub:(SUBS[t.cat]?"":c.n);
   let warn=false;
-  if(t.range){const e=parse(t.range.e),left=Math.round((e-parse(key(new Date())))/864e5);sub=(t.range.s>key(new Date())?"à partir du "+parse(t.range.s).getDate()+" "+MAB[parse(t.range.s).getMonth()]+", ":"")+"jusqu'au "+e.getDate()+" "+MAB[e.getMonth()]+(left>=0&&left<=3&&!dn?" · bientôt fini !":"");warn=left>=0&&left<=3&&!dn}
+  if(t.range){const e=parse(t.range.e),left=Math.round((e-parse(key(new Date())))/864e5);sub=(t.range.s>key(new Date())?"à partir du "+parse(t.range.s).getDate()+" "+MAB[parse(t.range.s).getMonth()]+", ":"")+"jusqu'au "+e.getDate()+" "+MAB[e.getMonth()]+(left>60?" "+e.getFullYear():"")+(left>=0&&left<=3&&!dn?" · bientôt fini !":"");warn=left>=0&&left<=3&&!dn}
   return `<div class="chip${dn?" done":""}${clash?" clash":""}" style="--c:${c.c}" ${clash?'title="Pendant ton travail : à déplacer ?"':""}><button class="ck" aria-pressed="${dn}" aria-label="Fait" data-ck="${esc(t.id)}" data-d="${d||0}"></button><button class="tt" data-ed="${esc(t.id)}">${esc(t.t)}${sub?`<small${warn?' class="warn"':""}>${esc(sub)}</small>`:""}</button><span class="who ${esc(t.who)}">${esc(whoShort(t.who))}</span></div>`;
 }
 function render(){
